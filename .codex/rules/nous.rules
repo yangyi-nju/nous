@@ -17,7 +17,7 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = [NOUS, "cal", ["doctor", "calendars", "events", "free"]],
+    pattern = [NOUS, "cal", ["doctor", "calendars", "policy", "events", "free", "history"]],
     decision = "allow",
     justification = "Read-only Apple Calendar queries via the Nous helper.",
     match = ["bin/nous cal events --date today", "./bin/nous cal free --date tomorrow"],
@@ -40,8 +40,8 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = [NOUS, "cal", "setup"],
+    pattern = [NOUS, "cal", ["setup", "allow"]],
     decision = "prompt",
-    justification = "Requests Calendar permission and creates the Nous calendar.",
+    justification = "Changes Calendar permission or which calendars Nous may write to.",
     match = ["bin/nous cal setup"],
 )

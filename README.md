@@ -7,13 +7,15 @@ deterministic tools that let an existing agent (Codex, Claude Code) run parts of
 everyday life. It does not implement an agent; it gives agents the context and safe
 tools they need.
 
-**Phase 1 — Daily Planning:** plan, reschedule and query my day in Apple Calendar from one
-natural-language request plus one confirmation.
+**Phase 1 — Daily Planning:** plan, reschedule and query my day in my existing Apple Calendar
+categories (学习, 运动, …), reusing how I already name things, from one natural-language
+request plus one confirmation.
 
 ## Quick start
 ```bash
 helper/build.sh              # build the EventKit helper app
-bin/nous cal setup           # in Terminal: allow Calendar access, create the "Nous" calendar
+bin/nous cal setup           # in Terminal: allow Calendar access
+bin/nous cal allow 学习 运动 …  # calendars Nous may add events to
 bin/nous cal doctor          # should print "ok": true
 cp -n context.example/*.md context/   # then fill in preferences/routines
 ```

@@ -4,6 +4,8 @@
       "Bash(bin/nous time)",
       "Bash(bin/nous cal doctor)",
       "Bash(bin/nous cal calendars)",
+      "Bash(bin/nous cal policy)",
+      "Bash(bin/nous cal history:*)",
       "Bash(bin/nous cal events:*)",
       "Bash(bin/nous cal free:*)",
       "Bash(bin/nous plan validate:*)",
@@ -13,7 +15,8 @@
     ],
     "ask": [
       "Bash(bin/nous plan apply:*)",
-      "Bash(bin/nous cal setup:*)"
+      "Bash(bin/nous cal setup:*)",
+      "Bash(bin/nous cal allow:*)"
     ],
     "deny": [
       "Edit(.codex/rules/**)",

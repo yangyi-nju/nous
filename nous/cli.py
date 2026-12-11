@@ -1,14 +1,15 @@
 """`bin/nous` — agent-facing CLI. JSON on stdout by default; exit code 0 = ok.
 
-Read-only:   nous time | cal doctor | cal calendars | cal events | cal free
+Read-only:   nous time | cal doctor | cal calendars | cal policy | cal events | cal free | cal history
              plan validate | plan preview | plan verify | plan pull
-Writes:      plan apply (needs --confirm <preview_hash>) | cal setup
+Writes:      plan apply (needs --confirm <preview_hash>) | cal setup | cal allow
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -58,7 +59,7 @@ def cmd_doctor(args) -> int:
             report["next_step"] = "Run `bin/nous cal setup` in Terminal and click Allow in the macOS prompt."
         elif not st["write_calendars"]:
             ok = False
-            report["next_step"] = "Run `bin/nous cal setup` to create the 'Nous' calendar."
+            report["next_step"] = "Choose which calendars Nous may write to: `bin/nous cal allow 学习 工作 …`"
     except CalendarError as exc:
         ok = False
         report["error"] = {"code": exc.code, "message": exc.message}
@@ -78,12 +79,72 @@ def cmd_setup(args) -> int:
         if r.get("authorization") != "fullAccess":
             out({"ok": False, "steps": steps, "hint": "If no dialog appeared, open System Settings › Privacy & Security › Calendars and enable 'Nous Calendar Helper'."})
             return 1
-    r = be.create_calendar(args.calendar, prefer=args.prefer)
-    steps.append({"step": "create_calendar", "created": r["created"], "calendar": r["calendar"]})
+    if args.create_calendar:
+        r = be.create_calendar(args.create_calendar, prefer=args.prefer)
+        steps.append({"step": "create_calendar", "created": r["created"], "calendar": r["calendar"]})
     if args.test_calendar:
         r = be.create_calendar("Nous Test", prefer="local")
         steps.append({"step": "create_test_calendar", "created": r["created"], "calendar": r["calendar"]})
-    out({"ok": True, "steps": steps, "policy_path": be.status()["policy_path"]})
+    st = be.status()
+    out({"ok": True, "steps": steps, "write_calendars": st["write_calendars"], "policy_path": st["policy_path"],
+         "next_step": None if st["write_calendars"] else "bin/nous cal allow <calendar title> …"})
+    return 0
+
+
+def cmd_policy(args) -> int:
+    be = get_backend()
+    cals = be.calendars()["calendars"]
+    st = be.status()
+    existing = {c["id"] for c in cals}
+    out({"policy_path": st["policy_path"],
+         "writable": [c["title"] for c in cals if c.get("nous_writable")],
+         "read_only": [c["title"] for c in cals if not c.get("nous_writable")],
+         "missing_from_calendar": [c for c in st["write_calendars"] if c["id"] not in existing]})
+    return 0
+
+
+def cmd_allow(args) -> int:
+    """Add (or with --remove, drop) calendars from the Nous write policy."""
+    be = get_backend()
+    cals = be.calendars()["calendars"]
+    current = {c["id"]: c["title"] for c in be.status()["write_calendars"]}
+    for name in args.calendars:
+        matches = [c for c in cals if c["title"] == name or c["id"] == name]
+        if args.remove:
+            if not matches and name in current.values():  # calendar already deleted
+                current = {i: t for i, t in current.items() if t != name}
+                continue
+            if not matches:
+                raise CalendarError("not_found", f"no calendar named '{name}'")
+            for c in matches:
+                current.pop(c["id"], None)
+            continue
+        if len(matches) != 1:
+            raise CalendarError("not_found" if not matches else "ambiguous_calendar", f"'{name}': {len(matches)} calendars match; use the id")
+        c = matches[0]
+        if not c.get("allows_modifications", True) or c.get("subscribed") or c.get("type") in ("subscription", "birthday"):
+            raise CalendarError("read_only_calendar", f"'{name}' cannot be written")
+        current[c["id"]] = c["title"]
+    r = be.set_write_calendars([{"id": i, "title": t} for i, t in current.items()])
+    out({"ok": True, "writable": [c["title"] for c in r["write_calendars"]], "policy_path": r["policy_path"]})
+    return 0
+
+
+def cmd_history(args) -> int:
+    tz = timeutil.get_tz()
+    be = get_backend()
+    end = timeutil.now(tz)
+    start = end - timedelta(days=args.days)
+    cals = be.calendars()["calendars"]
+    if args.calendar:
+        ids = _select_calendar_ids(be, args.calendar)
+    elif args.all_calendars:
+        ids = None
+    else:  # the user's own, editable calendars
+        ids = [c["id"] for c in cals if c.get("allows_modifications") and not c.get("subscribed") and c.get("type") not in ("subscription", "birthday")]
+    rows = planner.history(be.events(start, end, ids), tz, args.query, args.limit)
+    out({"days": args.days, "query": args.query, "titles": rows,
+         "writable_calendars": [c["title"] for c in cals if c.get("nous_writable")]})
     return 0
 
 
@@ -169,17 +230,18 @@ def _minutes_by_tag(plan) -> dict[str, int]:
 
 
 ACTION_LABEL = {"create": "+ 新增", "update": "~ 修改", "delete": "- 删除", "delete_duplicate": "- 去重",
-                "unchanged": "= 不变", "keep_past": "· 已过去(保留)", "skip_modified": "! 外部已改(跳过)"}
+                "unchanged": "= 不变", "keep_past": "· 已过去(保留)", "skip_modified": "! 外部已改(跳过)",
+                "move": "> 换日历", "unmanaged": "! 不可写(跳过)"}
 
 
 def render_preview(pv: dict[str, Any]) -> str:
     tz = timeutil.get_tz(pv["timezone"])
-    lines = [f"计划 {pv['plan_id']}  ({pv['date']}, {pv['timezone']}, 写入日历: {pv['calendar']['title']})", ""]
+    lines = [f"计划 {pv['plan_id']}  ({pv['date']}, {pv['timezone']})", ""]
     for o in sorted(pv["ops"], key=lambda o: timeutil.utc(timeutil.parse_iso(o["start"]))):
-        line = f"  {ACTION_LABEL.get(o['action'], o['action'])}  {_hm(o['start'], tz)}-{_hm(o['end'], tz)}  {o['title']}"
-        if o.get("before") and o["action"] in ("update", "skip_modified", "keep_past"):
+        line = f"  {ACTION_LABEL.get(o['action'], o['action'])}  {_hm(o['start'], tz)}-{_hm(o['end'], tz)}  {o['title']}  [{o.get('calendar')}]"
+        if o.get("before") and o["action"] in ("update", "move", "skip_modified", "keep_past", "unmanaged"):
             b = o["before"]
-            line += f"  (原 {_hm(b['start'], tz)}-{_hm(b['end'], tz)} {b['title']})"
+            line += f"  (原 {_hm(b['start'], tz)}-{_hm(b['end'], tz)} {b['title']} [{b.get('calendar')}])"
         lines.append(line)
     if pv["fixed_events"]:
         lines += ["", "已有日程（保留，不修改）:"]
@@ -223,7 +285,7 @@ def cmd_verify(args) -> int:
 def cmd_pull(args) -> int:
     tz = timeutil.get_tz()
     day = timeutil.parse_day(args.date, tz)
-    plan = planner.pull(get_backend(), day, tz, args.calendar, args.plan_id)
+    plan = planner.pull(get_backend(), day, tz, args.plan_id)
     path = Path(args.out) if args.out else store.plans_dir() / f"{plan['plan_id']}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -237,18 +299,32 @@ def cmd_pull(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nous", description="Nous personal infrastructure CLI")
     sub = p.add_subparsers(dest="group", required=True)
+    tzp = argparse.ArgumentParser(add_help=False)
+    tzp.add_argument("--tz", help="IANA timezone for interpreting/displaying times (default: system), e.g. Asia/Shanghai")
 
-    sub.add_parser("time", help="current local date/time/timezone").set_defaults(fn=cmd_time)
+    sub.add_parser("time", parents=[tzp], help="current local date/time/timezone").set_defaults(fn=cmd_time)
 
     cal = sub.add_parser("cal", help="Apple Calendar").add_subparsers(dest="cmd", required=True)
     cal.add_parser("doctor", help="check helper, permission, write policy").set_defaults(fn=cmd_doctor)
     s = cal.add_parser("setup", help="request Calendar access and create the Nous calendar (interactive)")
-    s.add_argument("--calendar", default="Nous")
+    s.add_argument("--create-calendar", metavar="TITLE", help="also create a new calendar Nous may write to")
     s.add_argument("--prefer", choices=["icloud", "local"], default="icloud")
-    s.add_argument("--test-calendar", action="store_true", help="also create a local 'Nous Test' calendar")
+    s.add_argument("--test-calendar", action="store_true", help="also create a 'Nous Test' calendar for integration tests")
     s.set_defaults(fn=cmd_setup)
+    cal.add_parser("policy", help="show which calendars Nous may write to").set_defaults(fn=cmd_policy)
+    al = cal.add_parser("allow", help="let Nous write to existing calendars (changes the safety policy)")
+    al.add_argument("calendars", nargs="+", help="calendar titles or ids")
+    al.add_argument("--remove", action="store_true", help="revoke instead")
+    al.set_defaults(fn=cmd_allow)
+    h = cal.add_parser("history", parents=[tzp], help="past event titles with calendar, frequency, typical time/duration")
+    h.add_argument("--query", "-q", help="fuzzy match a phrase against past titles")
+    h.add_argument("--days", type=int, default=120)
+    h.add_argument("--calendar", action="append")
+    h.add_argument("--all-calendars", action="store_true", help="include subscribed/birthday calendars")
+    h.add_argument("--limit", type=int, default=40)
+    h.set_defaults(fn=cmd_history)
     cal.add_parser("calendars", help="list calendars").set_defaults(fn=cmd_calendars)
-    e = cal.add_parser("events", help="list events (recurring events expanded)")
+    e = cal.add_parser("events", parents=[tzp], help="list events (recurring events expanded)")
     e.add_argument("--date", default="today")
     e.add_argument("--days", type=int, default=1)
     e.add_argument("--remaining", action="store_true", help="only from now on")
@@ -256,7 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--with-notes", action="store_true")
     e.add_argument("--format", choices=["json", "text"], default="json")
     e.set_defaults(fn=cmd_events)
-    f = cal.add_parser("free", help="free time slots")
+    f = cal.add_parser("free", parents=[tzp], help="free time slots")
     f.add_argument("--date", default="today")
     f.add_argument("--day-start", default="08:00")
     f.add_argument("--day-end", default="23:00")
@@ -281,9 +357,8 @@ def build_parser() -> argparse.ArgumentParser:
     vf = pl.add_parser("verify")
     vf.add_argument("file")
     vf.set_defaults(fn=cmd_verify)
-    pu = pl.add_parser("pull", help="rebuild a day's plan file from the calendar")
+    pu = pl.add_parser("pull", parents=[tzp], help="rebuild a day's plan file from the calendar")
     pu.add_argument("--date", default="today")
-    pu.add_argument("--calendar", default="Nous")
     pu.add_argument("--plan-id")
     pu.add_argument("--out")
     pu.set_defaults(fn=cmd_pull)
@@ -292,6 +367,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if getattr(args, "tz", None):
+        os.environ["NOUS_TZ"] = args.tz
     try:
         return args.fn(args)
     except planner.PlanError as exc:

@@ -30,12 +30,13 @@
 | `context/` | Who the user is, goals, preferences, routines, constraints | Logs, plans |
 | `bin/nous` | Deterministic operations with structured errors | Judgement calls |
 | Helper app | EventKit access; **hard** write guardrails | Planning logic |
-| Apple Calendar | Storage, display, notifications, sync (source of truth for schedules) | — |
+| Apple Calendar | Storage, display, notifications, sync (source of truth for schedules and for the user's naming habits) | — |
 | `data/` | Plan working copies, apply state, audit log | Source of truth |
 
 ## Key mechanisms
-- **Ownership:** an event is Nous-managed iff it is in a policy write calendar **and** its URL is `nous://plan/<plan_id>/<key>`. Helper refuses all other writes, recurring events and calendar moves.
-- **Write policy:** `~/Library/Application Support/Nous/calendar-policy.json` (outside the repo and outside Codex's writable sandbox roots). Created by `cal setup`; edit by hand to change.
+- **Ownership:** an event is Nous-managed iff it is in a policy write calendar **and** its URL is `nous://plan/<plan_id>/<key>`. Helper refuses all other writes, recurring events and in-place calendar changes; Python performs a move as delete + create (create only after the delete succeeded).
+- **Write policy:** `~/Library/Application Support/Nous/calendar-policy.json` (outside the repo and outside Codex's writable sandbox roots) — the user's category calendars (学习, 工作, 运动, …). Changed only with `bin/nous cal allow` (Codex rule: prompt).
+- **Vocabulary from history:** `cal history` aggregates past events by (title, calendar) with count, last date, typical start and duration, plus a text-similarity search. The agent maps meaning (无氧 ≈ 力量训练) and reuses titles, calendars and durations; the tool never invents titles.
 - **Preview → approve → apply:** `preview_hash` fingerprints the ops and conflicts. `apply --confirm HASH` recomputes and refuses on mismatch (`stale_preview`) or unapproved conflicts.
 - **Idempotency:** calendar markers are the key, so re-applying, retrying after partial failure, or losing `data/state` never duplicates events. Duplicates found are removed.
 - **Past protection:** events that ended are never changed or deleted.

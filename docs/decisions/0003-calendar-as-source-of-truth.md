@@ -1,6 +1,6 @@
 # 0003 — Calendar is the source of truth; plans are working copies keyed by markers
 
-- **Status:** accepted (2026-12-11)
+- **Status:** accepted (2026-12-11); amended by 0005 (blocks live in the user's category calendars)
 - **Problem:** Idempotent writes, safe retries, user edits in Calendar.app, no duplicate data store.
 - **Options:** SQLite mapping table; local JSON state as truth; markers inside events.
 - **Choice:** Each block's event carries `url = nous://plan/<plan_id>/<key>`. Preview diffs the plan against events found by marker. Local state only records "what Nous last wrote" (to detect external edits) and is safe to lose. One plan per day (`plan_id` = date).

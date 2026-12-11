@@ -29,7 +29,7 @@ class RealCalendarRoundTrip(unittest.TestCase):
         cls.test_cal = next((c for c in cals if c["title"] == TEST_CAL and c["nous_writable"]), None)
         if cls.test_cal is None:
             raise unittest.SkipTest("run `bin/nous cal setup --test-calendar` first")
-        cls.other = next((c for c in cals if not c["nous_writable"] and c["allows_modifications"]), None)
+        cls.other = next((c for c in cals if not c["nous_writable"]), None)  # guard refuses before EventKit
         tz = timeutil.get_tz()
         cls.day = (timeutil.now(tz) + timedelta(days=30)).date()
         cls.plan_id = f"it-{int(time.time())}"
@@ -70,7 +70,7 @@ class RealCalendarRoundTrip(unittest.TestCase):
 
     def test_helper_refuses_other_calendars(self):
         if self.other is None:
-            self.skipTest("no other writable calendar to test against")
+            self.skipTest("every calendar is Nous-writable")
         start = timeutil.to_iso(timeutil.parse_time_on("09:00", self.day, timeutil.get_tz()))
         end = timeutil.to_iso(timeutil.parse_time_on("09:30", self.day, timeutil.get_tz()))
         r = self.be.apply([{"op": "create", "calendar_id": self.other["id"], "marker": f"nous://plan/{self.plan_id}/x",

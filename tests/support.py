@@ -42,7 +42,7 @@ class FakeCalendarCase(unittest.TestCase):
         return timeutil.parse_iso(at(day or self.DAY, hhmm))
 
     def plan(self, *blocks, **extra):
-        return {"date": self.DAY, "timezone": "America/New_York", "blocks": [
+        return {"date": self.DAY, "timezone": "America/New_York", "calendar": "Nous", "blocks": [
             {"key": k, "title": t, "start": s, "end": e} for k, t, s, e in blocks
         ], **extra}
 

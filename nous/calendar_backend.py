@@ -39,6 +39,7 @@ class Backend(Protocol):
     def events(self, start: datetime, end: datetime, calendar_ids: list[str] | None = None) -> list[dict[str, Any]]: ...
     def create_calendar(self, title: str, prefer: str = "icloud") -> dict[str, Any]: ...
     def apply(self, ops: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+    def set_write_calendars(self, calendars: list[dict[str, str]]) -> dict[str, Any]: ...
 
 
 # ---------------------------------------------------------------- guardrails
@@ -123,6 +124,15 @@ class HelperBackend:
 
     def apply(self, ops: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return self._call({"cmd": "apply", "ops": ops}, timeout=120)["results"]
+
+    def set_write_calendars(self, calendars: list[dict[str, str]]) -> dict[str, Any]:
+        """Rewrite the helper's write policy (same file main.swift reads)."""
+        path = Path(self.status()["policy_path"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"version": 1, "write_calendars": calendars}, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+        return {"policy_path": str(path), "write_calendars": calendars}
 
 
 # --------------------------------------------------------------------- fake
@@ -215,6 +225,12 @@ class FakeBackend:
         st["write_ids"].append(cid)
         self._save(st)
         return {"calendar": dict(cal, nous_writable=True), "created": True}
+
+    def set_write_calendars(self, calendars: list[dict[str, str]]) -> dict[str, Any]:
+        st = self._load()
+        st["write_ids"] = [c["id"] for c in calendars]
+        self._save(st)
+        return {"policy_path": str(self.path), "write_calendars": calendars}
 
     # test helpers ---------------------------------------------------------
     def add_event(self, calendar_id: str, title: str, start: str, end: str, **extra: Any) -> dict[str, Any]:

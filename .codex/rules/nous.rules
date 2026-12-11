@@ -1,0 +1,47 @@
+# Codex execution rules for the Nous workspace.
+#
+# Why: the Calendar helper is launched through macOS LaunchServices (`open`),
+# which the Codex seatbelt sandbox blocks. These rules let the read-only
+# `bin/nous` commands run outside the sandbox without prompting, and force an
+# approval prompt for every command that writes to the calendar.
+# Loaded only after you trust this project in Codex. Test with:
+#   codex execpolicy check --pretty --rules .codex/rules/nous.rules -- bin/nous plan apply x.json --confirm abc
+
+NOUS = ["bin/nous", "./bin/nous"]
+
+prefix_rule(
+    pattern = [NOUS, "time"],
+    decision = "allow",
+    justification = "Reads the local clock and timezone.",
+    match = ["bin/nous time"],
+)
+
+prefix_rule(
+    pattern = [NOUS, "cal", ["doctor", "calendars", "events", "free"]],
+    decision = "allow",
+    justification = "Read-only Apple Calendar queries via the Nous helper.",
+    match = ["bin/nous cal events --date today", "./bin/nous cal free --date tomorrow"],
+    not_match = ["bin/nous cal setup"],
+)
+
+prefix_rule(
+    pattern = [NOUS, "plan", ["validate", "preview", "verify", "pull"]],
+    decision = "allow",
+    justification = "Plan checks read the calendar; pull only rewrites the local plan working copy.",
+    match = ["bin/nous plan preview data/plans/2026-12-11.json --format text"],
+    not_match = ["bin/nous plan apply data/plans/x.json --confirm abc"],
+)
+
+prefix_rule(
+    pattern = [NOUS, "plan", "apply"],
+    decision = "prompt",
+    justification = "Writes to Apple Calendar: the user must approve the shown preview.",
+    match = ["bin/nous plan apply data/plans/2026-12-11.json --confirm 0123abcd"],
+)
+
+prefix_rule(
+    pattern = [NOUS, "cal", "setup"],
+    decision = "prompt",
+    justification = "Requests Calendar permission and creates the Nous calendar.",
+    match = ["bin/nous cal setup"],
+)

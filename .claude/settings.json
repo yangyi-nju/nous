@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bin/nous time)",
+      "Bash(bin/nous cal doctor)",
+      "Bash(bin/nous cal calendars)",
+      "Bash(bin/nous cal events:*)",
+      "Bash(bin/nous cal free:*)",
+      "Bash(bin/nous plan validate:*)",
+      "Bash(bin/nous plan preview:*)",
+      "Bash(bin/nous plan verify:*)",
+      "Bash(bin/nous plan pull:*)"
+    ],
+    "ask": [
+      "Bash(bin/nous plan apply:*)",
+      "Bash(bin/nous cal setup:*)"
+    ],
+    "deny": [
+      "Edit(.codex/rules/**)",
+      "Write(.codex/rules/**)"
+    ]
+  }
+}

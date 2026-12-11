@@ -1,0 +1,4 @@
+#!/bin/bash
+# Nous CLI entry point. Usage: bin/nous --help
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m nous "$@"

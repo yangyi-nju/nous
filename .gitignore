@@ -1,0 +1,15 @@
+# --- Private personal data (never commit) ---
+/context/
+/data/
+*.local.json
+.env
+.env.*
+
+# --- Build output / local state ---
+/build/
+__pycache__/
+*.pyc
+.DS_Store
+
+# --- Agent local settings ---
+.claude/settings.local.json

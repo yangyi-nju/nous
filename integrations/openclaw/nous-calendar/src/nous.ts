@@ -1,7 +1,7 @@
 // Runs the Nous CLI (`bin/nous`) as a child process: argv array, no shell.
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { checkPlanId } from "./policy.ts";
 
 export interface NousConfig {
@@ -9,6 +9,8 @@ export interface NousConfig {
   dataDir: string;
   allowedCalendars?: string[];
   timeoutMs?: number;
+  /** The user's profile directory (Nous `context/`), loaded by OpenClaw via agents.entries.*.sharedUserDir. */
+  profileDir?: string;
 }
 
 export interface NousResult {
@@ -27,7 +29,20 @@ export function readConfig(raw: Record<string, unknown> | undefined): NousConfig
   }
   const allowed = Array.isArray(cfg.allowedCalendars) ? cfg.allowedCalendars.map(String) : undefined;
   const timeoutMs = typeof cfg.timeoutMs === "number" ? cfg.timeoutMs : 60_000;
-  return { nousBin: cfg.nousBin, dataDir: cfg.dataDir, allowedCalendars: allowed, timeoutMs };
+  let profileDir: string | undefined;
+  if (cfg.profileDir !== undefined) {
+    if (typeof cfg.profileDir !== "string" || !cfg.profileDir.startsWith("/")) {
+      throw new Error("nous-calendar: profileDir must be an absolute directory");
+    }
+    profileDir = cfg.profileDir.replace(/\/+$/, "");
+  }
+  return { nousBin: cfg.nousBin, dataDir: cfg.dataDir, allowedCalendars: allowed, timeoutMs, profileDir };
+}
+
+/** Directories only this plugin may touch: the Nous checkout (<root>/bin/nous) and the profile dir. */
+export function guardedPaths(cfg: NousConfig): string[] {
+  const root = dirname(dirname(cfg.nousBin));
+  return [...new Set([root, ...(cfg.profileDir ? [cfg.profileDir] : [])])].filter((p) => p.length > 1);
 }
 
 export function runNous(cfg: NousConfig, args: string[]): Promise<NousResult> {

@@ -189,6 +189,8 @@ openclaw automations create "0 22 * * *" --tz Asia/Shanghai --name evening-revie
 
 ### 第 2 周：主力运行
 
+> 2026-12-14 提前开始：经你同意，插件的 `allowedCalendars` 已放开到 6 个分类日历加 Nous Test（全局写入策略未改），AGENTS 和 skill 中「只写 Nous Test」的规则已删除；同时开启了跨对话回忆。
+
 - 恢复 6 个分类日历的写入权限（⛔）。日程相关的事全部用 OpenClaw 处理。
 - 可选：开启 HealthKit 只读摘要（⛔）。
 - 跑一遍 [评测套件](personal-agent-evaluation.md) 的场景 1–14，填写「实际结果」。

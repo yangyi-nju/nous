@@ -1,25 +1,55 @@
 {
   "id": "nous-calendar",
   "name": "Nous Calendar",
-  "description": "Guarded Apple Calendar planning (preview, approval, verified writes) via the Nous CLI",
-  "categories": ["scheduling"],
+  "description": "Guarded Apple Calendar planning and user-profile edits (preview, approval, verified writes) via the Nous CLI",
+  "categories": [
+    "scheduling"
+  ],
   "contracts": {
-    "tools": ["nous_calendar_read", "nous_plan_preview", "nous_plan_apply"]
+    "tools": [
+      "nous_calendar_read",
+      "nous_plan_preview",
+      "nous_plan_apply",
+      "nous_profile_read",
+      "nous_profile_propose",
+      "nous_profile_apply"
+    ]
   },
-  "activation": { "onStartup": true },
+  "activation": {
+    "onStartup": true
+  },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["nousBin", "dataDir"],
+    "required": [
+      "nousBin",
+      "dataDir"
+    ],
     "properties": {
-      "nousBin": { "type": "string", "description": "Absolute path to the Nous CLI (bin/nous)" },
-      "dataDir": { "type": "string", "description": "Absolute data dir for plans and plan state (NOUS_DATA_DIR)" },
+      "nousBin": {
+        "type": "string",
+        "description": "Absolute path to the Nous CLI (bin/nous)"
+      },
+      "dataDir": {
+        "type": "string",
+        "description": "Absolute data dir for plans and plan state (NOUS_DATA_DIR)"
+      },
       "allowedCalendars": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "description": "Optional extra limit: every write must touch only these calendars (pilot week 1: [\"Nous Test\"])"
       },
-      "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 600000 }
+      "timeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 600000
+      },
+      "profileDir": {
+        "type": "string",
+        "description": "Absolute path of the user's profile dir (Nous context/), the same dir as agents.entries.<id>.sharedUserDir. Enables the nous_profile_* tools."
+      }
     }
   }
 }

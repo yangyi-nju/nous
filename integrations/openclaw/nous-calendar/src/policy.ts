@@ -162,3 +162,30 @@ export function isGuardedShell(command: unknown): boolean {
   const flat = text.replace(/["'\\]/g, "").replace(/\s+/g, " ");
   return GUARDED_SHELL.some((re) => re.test(flat));
 }
+
+/**
+ * True when a tool call's parameters mention one of the guarded directories (the Nous checkout and the
+ * profile dir), in absolute, `~/` or `$HOME/` form. Used to keep shell and file tools away from them, so
+ * the profile changes only through nous_profile_apply. Best effort: it reads text, not shell semantics.
+ */
+export function mentionsGuardedPath(params: unknown, guarded: string[], home = ""): boolean {
+  if (!guarded.length) return false;
+  let text: string;
+  try {
+    text = typeof params === "string" ? params : JSON.stringify(params ?? "");
+  } catch {
+    return false;
+  }
+  const flat = text.replace(/["'\\]/g, "").replace(/\/{2,}/g, "/");
+  for (const raw of guarded) {
+    const p = raw.replace(/\/+$/, "");
+    if (!p) continue;
+    const forms = [p];
+    if (home && p.startsWith(home + "/")) {
+      const rest = p.slice(home.length);
+      forms.push("~" + rest, "$HOME" + rest, "${HOME}" + rest);
+    }
+    if (forms.some((f) => flat.includes(f))) return true;
+  }
+  return false;
+}

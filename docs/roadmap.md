@@ -2,11 +2,11 @@
 
 No deadlines; each step starts only when the previous one is actually used.
 
-> **2026-12-14 — new feature work paused** pending the route decision in
-> [decisions/0006-adopt-vs-build.md](decisions/0006-adopt-vs-build.md). If accepted, Phases 2–3
-> use platform features (Codex or OpenClaw) instead of Nous code; see
-> [research/feature-gap-analysis.md](research/feature-gap-analysis.md). Next step: the 2-week
-> [OpenClaw pilot](evaluation/openclaw-pilot-plan.md) (awaiting your go-ahead).
+> **2026-12-14 — 恢复开发，重心调整。** OpenClaw 底座的技术可行性已由试点第 0 阶段验证
+> （[0006](decisions/0006-adopt-vs-build.md)），长期运行指标继续按[试点方案](evaluation/openclaw-pilot-plan.md)观察。
+> 下一阶段的核心是**长期上下文**（让 AI 记住你并维护），见 [0007](decisions/0007-long-term-context.md)。
+> 各领域（健身、英语……）只是载体。下文 Phase 2–4 的条目按 0007 和
+> [差距分析](research/feature-gap-analysis.md)改为基于平台能力实现。
 
 ## Phase 0 — research & validation ✅ (2026-12-11)
 Codex runtime, skills loading, Calendar TCC workaround, architecture choice. See `docs/research/`.

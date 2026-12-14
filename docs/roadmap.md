@@ -2,6 +2,12 @@
 
 No deadlines; each step starts only when the previous one is actually used.
 
+> **2026-12-14 — new feature work paused** pending the route decision in
+> [decisions/0006-adopt-vs-build.md](decisions/0006-adopt-vs-build.md). If accepted, Phases 2–3
+> use platform features (Codex or OpenClaw) instead of Nous code; see
+> [research/feature-gap-analysis.md](research/feature-gap-analysis.md). Next step: the 2-week
+> [OpenClaw pilot](evaluation/openclaw-pilot-plan.md) (awaiting your go-ahead).
+
 ## Phase 0 — research & validation ✅ (2026-12-11)
 Codex runtime, skills loading, Calendar TCC workaround, architecture choice. See `docs/research/`.
 

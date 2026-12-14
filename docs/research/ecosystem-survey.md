@@ -2,6 +2,9 @@
 
 Researched 2026-12-11. Only projects that change a design decision are listed.
 
+> Superseded for LifeOS / OpenClaw by the deeper 2026-12-14 survey:
+> [personal-agent-survey.md](personal-agent-survey.md).
+
 ## Daniel Miessler — Personal AI Infrastructure (PAI) → LifeOS
 - **What:** open-source personal AI layer built on Claude Code; skills + hooks + Markdown context; v5 has ~45 skills, 171 workflows, 37 hooks and a local dashboard daemon [1][2].
 - **Useful ideas:** "Context *is* the skills" (domain knowledge lives next to the procedure); "prompts wrap code, code doesn't wrap prompts" (routing: code → CLI → workflow → SKILL.md); filesystem + ripgrep instead of RAG [2].
